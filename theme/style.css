@@ -1,0 +1,47 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #fff;
+  color: #1a1a1a;
+  font: 16px/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+a { color: inherit; }
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px 32px;
+  padding: 28px clamp(16px, 4vw, 56px);
+}
+.name { font-size: clamp(24px, 4vw, 40px); font-weight: 700; text-decoration: none; letter-spacing: -0.01em; }
+nav { display: flex; flex-wrap: wrap; gap: 20px; }
+nav a { text-decoration: none; padding: 4px 0; }
+nav a:hover { text-decoration: underline; }
+nav a[aria-current] { font-weight: 700; }
+main { padding: 8px clamp(16px, 4vw, 56px) 80px; }
+h1 { font-size: 28px; margin: 0 0 12px; text-align: center; }
+.about { max-width: 620px; margin: 0 auto 32px; text-align: center; white-space: pre-line; }
+.empty { text-align: center; color: #666; padding: 80px 0; }
+
+/* rows of equal height that keep every artwork uncropped */
+.gallery { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.gallery::after { content: ""; flex-grow: 1000000; }
+figure { margin: 0; }
+.gallery figure { flex: var(--r) 1 calc(var(--r) * 300px); max-width: calc(var(--r) * 480px); min-width: 0; }
+.gallery img { display: block; width: 100%; height: auto; aspect-ratio: var(--r); transition: opacity 0.2s; }
+.gallery a:hover img { opacity: 0.85; }
+figcaption { font-size: 13px; color: #555; padding-top: 6px; min-height: 8px; }
+
+.video { max-width: 860px; margin: 0 auto 40px; }
+.video iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; }
+.portrait { display: block; margin: 0 auto 32px; max-width: min(360px, 100%); max-height: 60vh; }
+
+dialog { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; border: 0; padding: 0; background: #fff; }
+dialog[open] { display: grid; grid-template-rows: 1fr auto; }
+dialog img { width: 100%; height: 100%; min-height: 0; object-fit: contain; padding: 56px 16px 8px; }
+dialog p { margin: 0; padding: 8px 64px 24px; text-align: center; white-space: pre-line; }
+dialog button { position: fixed; border: 0; background: rgba(255, 255, 255, 0.8); font-size: 28px; width: 48px; height: 48px; cursor: pointer; }
+.close { top: 8px; right: 8px; }
+.previous { left: 8px; top: 50%; }
+.next { right: 8px; top: 50%; }

@@ -1,0 +1,250 @@
+"""Turns the files in content/ into the finished website in _site/.
+
+You never need to edit this file to add or remove work.
+"""
+import hashlib
+import re
+import shutil
+import sys
+from html import escape
+from pathlib import Path
+
+from PIL import Image, ImageOps
+
+try:  # lets iPhone .heic photos work
+    from pillow_heif import register_heif_opener
+
+    register_heif_opener()
+except ImportError:
+    pass
+
+ROOT = Path(__file__).resolve().parent
+CONTENT = ROOT / "content"
+OUT = ROOT / "_site"
+
+IMAGE_TYPES = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".tif", ".tiff"}
+NAV = [("home", "index.html"), ("illustration", "illustration.html"),
+       ("design", "design.html"), ("video", "video.html"), ("contact", "contact.html")]
+
+problems = []
+
+
+def read_text(path):
+    return path.read_text(encoding="utf-8-sig").strip() if path.is_file() else ""
+
+
+def read_settings():
+    settings = {"name": "portfolio", "email": "", "intro": "", "bio": ""}
+    for line in read_text(CONTENT / "about.txt").splitlines():
+        key, found, value = line.partition(":")
+        if found and key.strip().lower() in settings:
+            settings[key.strip().lower()] = value.strip()
+    return settings
+
+
+def describe(stem):
+    """'2026-11 blue chair' -> ('blue chair', '2026', '2026-11')."""
+    match = re.match(r"^((?:19|20)\d\d)(?:-(\d\d))?(?:-(\d\d))?[ _-]*(.*)$", stem)
+    if not match:
+        return stem.replace("_", " ").strip(), "", ""
+    year, month, day, title = match.groups()
+    date = "-".join(part for part in (year, month, day) if part)
+    return title.replace("_", " ").strip(), year, date
+
+
+def ordered(paths):
+    """Newest date first, then undated files A to Z."""
+    paths = sorted(paths, key=lambda p: p.name.lower())
+    dated = [p for p in paths if describe(p.stem)[2]]
+    dated.sort(key=lambda p: describe(p.stem)[2], reverse=True)
+    return dated + [p for p in paths if not describe(p.stem)[2]]
+
+
+def images_in(folder):
+    if not folder.is_dir():
+        return []
+    return ordered(p for p in folder.iterdir()
+                   if p.is_file() and p.suffix.lower() in IMAGE_TYPES
+                   and not p.name.startswith("."))
+
+
+def slug(text):
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "work"
+
+
+def process(path):
+    """Make web-sized copies. Returns None (and records why) if the file is unreadable."""
+    key = slug(path.stem)[:40] + "-" + hashlib.sha1(
+        str(path.relative_to(CONTENT)).encode()).hexdigest()[:8]
+    title, year, _ = describe(path.stem)
+    work = {"title": title, "year": year, "note": read_text(path.with_suffix(".txt"))}
+    try:
+        with Image.open(path) as source:
+            if path.suffix.lower() == ".gif":  # keep animation
+                shutil.copy(path, OUT / "img" / (key + ".gif"))
+                width, height = source.size
+                work["full"] = work["thumb"] = "img/" + key + ".gif"
+            else:
+                picture = ImageOps.exif_transpose(source)
+                picture = picture.convert("RGBA" if "A" in picture.getbands()
+                                          or "transparency" in picture.info else "RGB")
+                for label, size in (("full", 2200), ("thumb", 900)):
+                    copy = picture.copy()
+                    copy.thumbnail((size, size), Image.LANCZOS)
+                    work[label] = "img/%s-%s.webp" % (key, label)
+                    copy.save(OUT / work[label], "WEBP", quality=85)
+                width, height = picture.size
+    except Exception as error:  # one bad file must not stop the whole site
+        problems.append("%s: %s" % (path.relative_to(ROOT), error))
+        return None
+    work["ratio"] = width / height
+    return work
+
+
+def works_in(folder):
+    return [w for w in (process(p) for p in images_in(folder)) if w]
+
+
+def caption(work):
+    return ", ".join(part for part in (work["title"], work["year"]) if part)
+
+
+def tile(work, up="", link=None, label=None):
+    text = label if label is not None else caption(work)
+    if link:
+        attributes = 'href="%s"' % escape(link)
+    else:
+        attributes = 'href="%s" data-view data-caption="%s" data-note="%s"' % (
+            up + work["full"], escape(caption(work)), escape(work["note"]))
+    return ('<figure style="--r:%.4f"><a %s><img src="%s" alt="%s" loading="lazy"></a>'
+            '<figcaption>%s</figcaption></figure>') % (
+        work["ratio"], attributes, up + work["thumb"],
+        escape(text or "artwork"), escape(text))
+
+
+def gallery(tiles):
+    if not tiles:
+        return '<p class="empty">new work coming soon.</p>'
+    return '<div class="gallery">%s</div>' % "".join(tiles)
+
+
+def page(settings, filename, current, body):
+    up = "../" * filename.count("/")
+    links = "".join('<a href="%s%s"%s>%s</a>' % (
+        up, href, ' aria-current="page"' if label == current else "", label)
+        for label, href in NAV)
+    name = escape(settings["name"])
+    title = name if current == "home" else "%s | %s" % (current, name)
+    html = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>%(title)s</title>
+<link rel="stylesheet" href="%(up)sstyle.css">
+</head>
+<body>
+<header><a class="name" href="%(up)sindex.html">%(name)s</a><nav>%(links)s</nav></header>
+<main>
+%(body)s
+</main>
+<script src="%(up)ssite.js"></script>
+</body>
+</html>
+""" % {"title": title, "up": up, "name": name, "links": links, "body": body}
+    (OUT / filename).write_text(html, encoding="utf-8")
+
+
+def section(settings, name):
+    """A gallery page. Each folder inside the section becomes its own project page."""
+    folder = CONTENT / name
+    tiles = []
+    projects = ordered(p for p in folder.iterdir() if p.is_dir()) if folder.is_dir() else []
+    for project in projects:
+        works = works_in(project)
+        if not works:
+            continue
+        title, year, _ = describe(project.name)
+        label = ", ".join(part for part in (title, year) if part)
+        filename = "projects/%s-%s.html" % (name, slug(project.name))
+        cover = next((w for w in works if w["title"].lower() == "cover"), works[0])
+        tiles.append(tile(cover, link=filename, label=label + " →"))
+        about = read_text(project / "about.txt")
+        if cover["title"].lower() == "cover":
+            cover["title"] = ""  # "cover" is an instruction, not a caption
+        body = '<h1>%s</h1>%s%s' % (
+            escape(label),
+            '<p class="about">%s</p>' % escape(about) if about else "",
+            gallery([tile(w, up="../") for w in works]))
+        page(settings, filename, name, body)
+    works = works_in(folder)
+    tiles += [tile(w) for w in works]
+    page(settings, name + ".html", name, gallery(tiles))
+    return works
+
+
+def video_embed(link):
+    youtube = re.search(r"(?:youtu\.be/|[?&]v=|/embed/|/shorts/|/live/)([\w-]{11})", link)
+    if youtube and "youtu" in link:
+        return "https://www.youtube-nocookie.com/embed/" + youtube.group(1)
+    vimeo = re.search(r"vimeo\.com/(?:video/)?(\d+)(?:/(\w+))?", link)
+    if vimeo:
+        private = "?h=" + vimeo.group(2) if vimeo.group(2) else ""
+        return "https://player.vimeo.com/video/" + vimeo.group(1) + private
+    return None
+
+
+def videos(settings):
+    blocks = []
+    for line in read_text(CONTENT / "videos.txt").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        link, _, title = line.partition("|")
+        source = video_embed(link.strip())
+        if not source:
+            problems.append("content/videos.txt: not a YouTube or Vimeo link: " + line)
+            continue
+        title = escape(title.strip())
+        blocks.append('<figure class="video"><iframe src="%s" title="%s" loading="lazy" '
+                      'allow="fullscreen; picture-in-picture" allowfullscreen></iframe>'
+                      '<figcaption>%s</figcaption></figure>' % (source, title or "video", title))
+    page(settings, "video.html", "video",
+         "".join(blocks) or '<p class="empty">new work coming soon.</p>')
+
+
+def main():
+    if not CONTENT.is_dir():
+        sys.exit("There is no 'content' folder next to build.py. Re-upload it (see Part 1 of the guide).")
+    shutil.rmtree(OUT, ignore_errors=True)
+    (OUT / "img").mkdir(parents=True)
+    (OUT / "projects").mkdir()
+    for asset in ("style.css", "site.js"):
+        shutil.copy(ROOT / "theme" / asset, OUT / asset)
+    settings = read_settings()
+
+    latest = section(settings, "illustration") + section(settings, "design")
+    videos(settings)
+
+    featured = works_in(CONTENT / "home") or latest[:12]
+    intro = '<p class="about">%s</p>' % escape(settings["intro"]) if settings["intro"] else ""
+    page(settings, "index.html", "home", intro + gallery([tile(w) for w in featured]))
+
+    contact = ""
+    for work in works_in(CONTENT / "contact")[:1]:
+        contact += '<img class="portrait" src="%s" alt="">' % work["full"]
+    if settings["bio"]:
+        contact += '<p class="about">%s</p>' % escape(settings["bio"])
+    if settings["email"]:
+        contact += '<p class="about"><a href="mailto:%s">%s</a></p>' % (
+            escape(settings["email"]), escape(settings["email"]))
+    page(settings, "contact.html", "contact", contact)
+
+    for problem in problems:
+        # "::warning::" makes GitHub show this on the run's summary page
+        print("::warning::Skipped " + problem)
+    print("Website built.")
+
+
+if __name__ == "__main__":
+    main()
