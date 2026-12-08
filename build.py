@@ -23,8 +23,8 @@ CONTENT = ROOT / "content"
 OUT = ROOT / "_site"
 
 IMAGE_TYPES = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".tif", ".tiff"}
-NAV = [("home", "index.html"), ("illustration", "illustration.html"),
-       ("design", "design.html"), ("video", "video.html"), ("contact", "contact.html")]
+# The tabs themselves are listed in content/tabs.txt, not here.
+DEFAULT_TABS = "illustration | illustration\ndesign | design\nvideo | videos\ncontact | contact"
 
 problems = []
 
@@ -70,6 +70,33 @@ def images_in(folder):
 
 def slug(text):
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "work"
+
+
+def read_tabs():
+    """Each line of tabs.txt is 'name shown | folder'. Line order is tab order."""
+    tabs, used = [], {"index", "home"}
+    for line in (read_text(CONTENT / "tabs.txt") or DEFAULT_TABS).splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        label, _, folder = line.partition("|")
+        label = label.strip()
+        folder = folder.strip() or label
+        if not label or folder.lower() == "home":
+            problems.append("content/tabs.txt line: " + line)
+            continue
+        key, number = slug(folder), 2
+        while key in used:
+            key, number = "%s-%d" % (slug(folder), number), number + 1
+        used.add(key)
+        tabs.append({"label": label, "folder": folder, "key": key})
+    return tabs
+
+
+def find_folder(name):
+    """The folder inside content/ with this name, ignoring capital letters."""
+    return next((p for p in CONTENT.iterdir()
+                 if p.is_dir() and p.name.lower() == name.lower()), None)
 
 
 def process(path):
@@ -130,11 +157,13 @@ def gallery(tiles):
 
 def page(settings, filename, current, body):
     up = "../" * filename.count("/")
-    links = "".join('<a href="%s%s"%s>%s</a>' % (
-        up, href, ' aria-current="page"' if label == current else "", label)
-        for label, href in NAV)
+    tabs = settings["tabs"]
+    links = "".join('<a href="%s%s.html"%s>%s</a>' % (
+        up, tab["key"], ' aria-current="page"' if tab["key"] == current else "",
+        escape(tab["label"])) for tab in tabs)
     name = escape(settings["name"])
-    title = name if current == "home" else "%s | %s" % (current, name)
+    title = next(("%s | %s" % (escape(t["label"]), name)
+                  for t in tabs if t["key"] == current), name)
     html = """<!doctype html>
 <html lang="en">
 <head>
@@ -155,11 +184,12 @@ def page(settings, filename, current, body):
     (OUT / filename).write_text(html, encoding="utf-8")
 
 
-def section(settings, name):
-    """A gallery page. Each folder inside the section becomes its own project page."""
-    folder = CONTENT / name
+def section(settings, tab):
+    """A gallery page. Each folder inside it becomes its own project page."""
+    name = tab["key"]
+    folder = find_folder(tab["folder"])
     tiles = []
-    projects = ordered(p for p in folder.iterdir() if p.is_dir()) if folder.is_dir() else []
+    projects = ordered(p for p in folder.iterdir() if p.is_dir()) if folder else []
     for project in projects:
         works = works_in(project)
         if not works:
@@ -177,7 +207,7 @@ def section(settings, name):
             '<p class="about">%s</p>' % escape(about) if about else "",
             gallery([tile(w, up="../") for w in works]))
         page(settings, filename, name, body)
-    works = works_in(folder)
+    works = works_in(folder) if folder else []
     tiles += [tile(w) for w in works]
     page(settings, name + ".html", name, gallery(tiles))
     return works
@@ -194,7 +224,7 @@ def video_embed(link):
     return None
 
 
-def videos(settings):
+def videos(settings, tab):
     blocks = []
     for line in read_text(CONTENT / "videos.txt").splitlines():
         line = line.strip()
@@ -209,8 +239,21 @@ def videos(settings):
         blocks.append('<figure class="video"><iframe src="%s" title="%s" loading="lazy" '
                       'allow="fullscreen; picture-in-picture" allowfullscreen></iframe>'
                       '<figcaption>%s</figcaption></figure>' % (source, title or "video", title))
-    page(settings, "video.html", "video",
+    page(settings, tab["key"] + ".html", tab["key"],
          "".join(blocks) or '<p class="empty">new work coming soon.</p>')
+
+
+def contact_page(settings, tab):
+    contact = ""
+    folder = find_folder("contact")
+    for work in works_in(folder)[:1] if folder else []:
+        contact += '<img class="portrait" src="%s" alt="">' % work["full"]
+    if settings["bio"]:
+        contact += '<p class="about">%s</p>' % escape(settings["bio"])
+    if settings["email"]:
+        contact += '<p class="about"><a href="mailto:%s">%s</a></p>' % (
+            escape(settings["email"]), escape(settings["email"]))
+    page(settings, tab["key"] + ".html", tab["key"], contact)
 
 
 def main():
@@ -222,23 +265,25 @@ def main():
     for asset in ("style.css", "site.js"):
         shutil.copy(ROOT / "theme" / asset, OUT / asset)
     settings = read_settings()
+    settings["tabs"] = read_tabs()
 
-    latest = section(settings, "illustration") + section(settings, "design")
-    videos(settings)
+    latest = []
+    contact_tab = None
+    for tab in settings["tabs"]:
+        kind = tab["folder"].lower()
+        if kind == "videos":
+            videos(settings, tab)
+        elif kind == "contact":
+            contact_tab = tab
+        else:
+            latest += section(settings, tab)
 
     featured = works_in(CONTENT / "home") or latest[:12]
     intro = '<p class="about">%s</p>' % escape(settings["intro"]) if settings["intro"] else ""
     page(settings, "index.html", "home", intro + gallery([tile(w) for w in featured]))
 
-    contact = ""
-    for work in works_in(CONTENT / "contact")[:1]:
-        contact += '<img class="portrait" src="%s" alt="">' % work["full"]
-    if settings["bio"]:
-        contact += '<p class="about">%s</p>' % escape(settings["bio"])
-    if settings["email"]:
-        contact += '<p class="about"><a href="mailto:%s">%s</a></p>' % (
-            escape(settings["email"]), escape(settings["email"]))
-    page(settings, "contact.html", "contact", contact)
+    if contact_tab:
+        contact_page(settings, contact_tab)
 
     for problem in problems:
         # "::warning::" makes GitHub show this on the run's summary page
