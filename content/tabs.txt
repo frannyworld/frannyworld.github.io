@@ -1,0 +1,6 @@
+# One tab per line:  name shown | folder
+# Top line is the first tab. "videos" and "contact" are special pages.
+illustration | illustration
+design | design
+video | videos
+contact | contact
