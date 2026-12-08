@@ -1,4 +1,0 @@
-name: franny buturian-larson
-email: frannybuturianlarson@gmail.com
-intro: 
-bio: 
