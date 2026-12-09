@@ -202,9 +202,10 @@ def section(settings, tab):
         about = read_text(project / "about.txt")
         if cover["title"].lower() == "cover":
             cover["title"] = ""  # "cover" is an instruction, not a caption
-        body = '<h1>%s</h1>%s%s' % (
+        body = '<h1>%s</h1>%s%s%s' % (
             escape(label),
             '<p class="about">%s</p>' % escape(about) if about else "",
+            embeds(project),
             gallery([tile(w, up="../") for w in works]))
         page(settings, filename, name, body)
     works = works_in(folder) if folder else []
@@ -224,7 +225,28 @@ def video_embed(link):
     return None
 
 
-def videos(settings, tab):
+def embeds(folder):
+    """Each line of embed.txt is 'link | title'. Shows that website in a box on the page."""
+    blocks = []
+    for line in read_text(folder / "embed.txt").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        link, _, title = line.partition("|")
+        link, title = link.strip(), title.strip()
+        if not link.lower().startswith(("http://", "https://")):
+            problems.append("%s/embed.txt: needs a full link starting with https://: %s" % (folder.name, line))
+            continue
+        source = video_embed(link) or link
+        blocks.append(
+            '<figure class="embed"><iframe src="%s" title="%s" loading="lazy" '
+            'style="width:100%%;height:75vh;min-height:480px;border:0" allowfullscreen></iframe>'
+            '<figcaption>%s <a href="%s" target="_blank" rel="noopener">open in a new tab ↗</a>'
+            '</figcaption></figure>' % (escape(source), escape(title or "embedded website"),
+                                       escape(title), escape(link)))
+    return "".join(blocks)
+    
+    def videos(settings, tab):
     blocks = []
     for line in read_text(CONTENT / "videos.txt").splitlines():
         line = line.strip()
