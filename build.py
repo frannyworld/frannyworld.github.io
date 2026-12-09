@@ -190,11 +190,12 @@ def tile(work, up="", link=None, label=None, captions=True, scale=None):
         style, attributes, up + work["thumb"],
         escape(text or work["title"] or "artwork"), figcaption)
 
-def gallery(tiles):
+def gallery(tiles, size=None):
     if not tiles:
         return '<p class="empty">new work coming soon.</p>'
-    return '<div class="gallery">%s</div>' % "".join(tiles)
-
+    scale = to_scale(size) if size else None
+    style = ' style="--s:%s"' % scale if scale else ""
+    return '<div class="gallery"%s>%s</div>' % (style, "".join(tiles))
 
 def page(settings, filename, current, body):
     up = "../" * filename.count("/")
@@ -230,7 +231,9 @@ def section(settings, tab):
     name = tab["key"]
     folder = find_folder(tab["folder"])
     tiles = []
-    show = not is_off(read_options(folder), "captions") if folder else True
+    options = read_options(folder) if folder else {}
+    sizes = read_sizes(folder) if folder else {}
+    show = not is_off(options, "captions")
     projects = ordered(p for p in folder.iterdir() if p.is_dir()) if folder else []
     for project in projects:
         works = works_in(project)
@@ -240,25 +243,28 @@ def section(settings, tab):
         label = ", ".join(part for part in (title, year) if part)
         filename = "projects/%s-%s.html" % (name, slug(project.name))
         cover = next((w for w in works if w["title"].lower() == "cover"), works[0])
-        tiles.append(tile(cover, link=filename, label=label + " →", captions=show))
+        tiles.append(tile(cover, link=filename, label=label + " →", captions=show,
+                          scale=sizes.get(title.lower())))
         about = read_text(project / "about.txt")
         hide_cover = cover["title"].lower() == "cover"
         if hide_cover:
             cover["title"] = ""  # "cover" is an instruction, not a caption
-        options = read_options(project)
+        project_options = read_options(project)
+        project_sizes = read_sizes(project)
         embed_html, used = embeds(project, works)
-        rest = [tile(w, up="../", captions=not is_off(options, "captions"))
+        rest = [tile(w, up="../", captions=not is_off(project_options, "captions"),
+                     scale=project_sizes.get(w["title"].lower()))
                 for w in works if w["thumb"] not in used and not (hide_cover and w is cover)]
-        heading = "" if is_off(options, "heading") else "<h1>%s</h1>" % escape(label)
+        heading = "" if is_off(project_options, "heading") else "<h1>%s</h1>" % escape(label)
         body = '%s%s%s%s' % (
             heading,
             '<p class="about">%s</p>' % escape(about) if about else "",
             embed_html,
-            gallery(rest) if rest else "")
+            gallery(rest, project_options.get("size")) if rest else "")
         page(settings, filename, name, body)
     works = works_in(folder) if folder else []
-    tiles += [tile(w, captions=show) for w in works]
-    page(settings, name + ".html", name, gallery(tiles))
+    tiles += [tile(w, captions=show, scale=sizes.get(w["title"].lower())) for w in works]
+    page(settings, name + ".html", name, gallery(tiles, options.get("size")))
     return works
 
 
@@ -363,8 +369,10 @@ def main():
 
     featured = works_in(CONTENT / "home") or latest[:12]
     intro = '<p class="about">%s</p>' % escape(settings["intro"]) if settings["intro"] else ""
-    page(settings, "index.html", "home", intro + gallery([tile(w) for w in featured]))
-
+    home_sizes = read_sizes(CONTENT / "home")
+    page(settings, "index.html", "home", intro + gallery(
+        [tile(w, scale=home_sizes.get(w["title"].lower())) for w in featured],
+        read_options(CONTENT / "home").get("size")))
     if contact_tab:
         contact_page(settings, contact_tab)
 
