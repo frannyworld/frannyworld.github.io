@@ -204,7 +204,7 @@ def section(settings, tab):
     name = tab["key"]
     folder = find_folder(tab["folder"])
     tiles = []
-        show = not is_off(read_options(folder), "captions") if folder else True
+    show = not is_off(read_options(folder), "captions") if folder else True
     projects = ordered(p for p in folder.iterdir() if p.is_dir()) if folder else []
     for project in projects:
         works = works_in(project)
