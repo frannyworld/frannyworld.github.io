@@ -149,7 +149,7 @@ def read_options(folder):
 def is_off(options, key):
     return options.get(key) in ("off", "no", "hide", "false")
     
-   def tile(work, up="", link=None, label=None, captions=True):
+    def tile(work, up="", link=None, label=None, captions=True):
     text = label if label is not None else caption(work)
     if not captions:
         text = ""
