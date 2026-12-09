@@ -202,11 +202,13 @@ def section(settings, tab):
         about = read_text(project / "about.txt")
         if cover["title"].lower() == "cover":
             cover["title"] = ""  # "cover" is an instruction, not a caption
+        embed_html, used = embeds(project, works)
+        rest = [tile(w, up="../") for w in works if w["thumb"] not in used]
         body = '<h1>%s</h1>%s%s%s' % (
             escape(label),
             '<p class="about">%s</p>' % escape(about) if about else "",
-            embeds(project),
-            gallery([tile(w, up="../") for w in works]))
+            embed_html,
+            gallery(rest) if rest else "")
         page(settings, filename, name, body)
     works = works_in(folder) if folder else []
     tiles += [tile(w) for w in works]
@@ -225,17 +227,28 @@ def video_embed(link):
     return None
 
 
-def embeds(folder):
-    """Each line of embed.txt is 'link | title'. Shows that website in a box on the page."""
-    blocks = []
+def embeds(folder, works):
+    """Each line of embed.txt is 'link | title' or 'link | title | image name'.
+    With an image name, the image becomes a clickable card. Without, the site is embedded."""
+    blocks, used, cards = [], set(), []
     for line in read_text(folder / "embed.txt").splitlines():
         line = line.strip()
         if not line or line.startswith("#"):
             continue
-        link, _, title = line.partition("|")
-        link, title = link.strip(), title.strip()
+        parts = [part.strip() for part in line.split("|")]
+        link = parts[0]
+        title = parts[1] if len(parts) > 1 else ""
+        cover_name = parts[2] if len(parts) > 2 else ""
         if not link.lower().startswith(("http://", "https://")):
             problems.append("%s/embed.txt: needs a full link starting with https://: %s" % (folder.name, line))
+            continue
+        cover = next((w for w in works if cover_name and w["title"].lower() == cover_name.lower()), None)
+        if cover_name and not cover:
+            problems.append("%s/embed.txt: no image named '%s'" % (folder.name, cover_name))
+        if cover:
+            used.add(cover["thumb"])
+            card = tile(cover, up="../", link=link, label=(title or "visit") + " ↗")
+            cards.append(card.replace("<a ", '<a target="_blank" rel="noopener" ', 1))
             continue
         source = video_embed(link) or link
         blocks.append(
@@ -244,7 +257,9 @@ def embeds(folder):
             '<figcaption>%s <a href="%s" target="_blank" rel="noopener">open in a new tab ↗</a>'
             '</figcaption></figure>' % (escape(source), escape(title or "embedded website"),
                                        escape(title), escape(link)))
-    return "".join(blocks)
+    if cards:
+        blocks.append(gallery(cards))
+    return "".join(blocks), used
     
     def videos(settings, tab):
         blocks = []
