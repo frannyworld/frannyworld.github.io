@@ -174,7 +174,7 @@ def read_sizes(folder):
     return sizes
     
     def tile(work, up="", link=None, label=None, captions=True):
-    text = label if label is not None else caption(work)
+        text = label if label is not None else caption(work)
     if not captions:
         text = ""
     if link:
