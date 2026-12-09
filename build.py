@@ -251,7 +251,7 @@ def section(settings, tab):
             cover["title"] = ""  # "cover" is an instruction, not a caption
         project_options = read_options(project)
         project_sizes = read_sizes(project)
-        embed_html, used = embeds(project, works)
+        embed_html, used = embeds(project, works, project_sizes, project_options)
         rest = [tile(w, up="../", captions=not is_off(project_options, "captions"),
                      scale=project_sizes.get(w["title"].lower()))
                 for w in works if w["thumb"] not in used and not (hide_cover and w is cover)]
@@ -279,7 +279,7 @@ def video_embed(link):
     return None
 
 
-def embeds(folder, works):
+def embeds(folder, works, sizes, options):
     """Each line of embed.txt is 'link | title' or 'link | title | image name'.
     With an image name, the image becomes a clickable card. Without, the site is embedded."""
     blocks, used, cards = [], set(), []
@@ -299,7 +299,8 @@ def embeds(folder, works):
             problems.append("%s/embed.txt: no image named '%s'" % (folder.name, cover_name))
         if cover:
             used.add(cover["thumb"])
-            card = tile(cover, up="../", link=link, label=(title + " ↗") if title else "")
+            card = tile(cover, up="../", link=link, label=(title + " ↗") if title else "",
+                        scale=sizes.get(cover["title"].lower()))
             cards.append(card.replace("<a ", '<a target="_blank" rel="noopener" ', 1))
             continue
         source = video_embed(link) or link
@@ -310,7 +311,9 @@ def embeds(folder, works):
             '</figcaption></figure>' % (escape(source), escape(title or "embedded website"),
                                        escape(title), escape(link)))
     if cards:
-        blocks.append(gallery(cards))
+        scale = to_scale(options.get("size")) if options.get("size") else None
+        style = ' style="--s:%s"' % scale if scale else ""
+        blocks.append('<div class="gallery cards"%s>%s</div>' % (style, "".join(cards)))
     return "".join(blocks), used
     
     def videos(settings, tab):
