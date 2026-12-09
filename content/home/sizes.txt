@@ -1,4 +1,4 @@
-2026 women who sang to me 1 | 2
+2026 women who sang to me 1 | 1.6
 PeachCrownBWPosterized | 1.5
 SuperCrownPosterize | 0.5
 wildcardthreshold | 1.3
