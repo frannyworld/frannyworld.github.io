@@ -1,0 +1,6 @@
+2026 women who sang to me 1 | 2
+PeachCrownBWPosterized | 1.5
+SuperCrownPosterize | 0.5
+wildcardthreshold | 1.3
+M2026 women who sang to me 2 | 1.5
+CWildcardPosterizeColor | 1.6
