@@ -27,7 +27,7 @@ IMAGE_TYPES = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".tif", ".tiff
 DEFAULT_TABS = "illustration | illustration\ndesign | design\nvideo | videos\ncontact | contact"
 
 problems = []
-
+destinations = {}  # page names the home page can link to
 
 def read_text(path):
     return path.read_text(encoding="utf-8-sig").strip() if path.is_file() else ""
@@ -172,7 +172,31 @@ def read_sizes(folder):
         else:
             problems.append("%s/sizes.txt: use 'image name | number' (0.1 to 5): %s" % (folder.name, line))
     return sizes
-    
+
+def read_links(folder):
+    """links.txt lines look like 'image name | page name'."""
+    links = {}
+    for line in read_text(folder / "links.txt").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        name, _, where = line.partition("|")
+        if name.strip() and where.strip():
+            links[name.strip().lower()] = where.strip()
+        else:
+            problems.append("%s/links.txt: use 'image name | page name': %s" % (folder.name, line))
+    return links
+
+
+def destination(where):
+    """A page name (tab or project folder) or a full https:// link."""
+    if where.lower().startswith(("http://", "https://")):
+        return where
+    found = destinations.get(where.lower())
+    if not found:
+        problems.append("home/links.txt: no page named '%s'" % where)
+    return found
+
 def tile(work, up="", link=None, label=None, captions=True, scale=None):
     text = label if label is not None else caption(work)
     if not captions:
@@ -242,6 +266,8 @@ def section(settings, tab):
         title, year, _ = describe(project.name)
         label = ", ".join(part for part in (title, year) if part)
         filename = "projects/%s-%s.html" % (name, slug(project.name))
+        destinations[project.name.lower()] = filename
+        destinations[title.lower()] = filename
         cover = next((w for w in works if w["title"].lower() == "cover"), works[0])
         tiles.append(tile(cover, link=filename, label=label + " →", captions=show,
                           scale=sizes.get(title.lower())))
@@ -359,6 +385,9 @@ def main():
     settings = read_settings()
     settings["tabs"] = read_tabs()
 
+    for tab in settings["tabs"]:
+    destinations[tab["label"].lower()] = tab["key"] + ".html"
+    destinations[tab["folder"].lower()] = tab["key"] + ".html"
     latest = []
     contact_tab = None
     for tab in settings["tabs"]:
@@ -373,7 +402,21 @@ def main():
     featured = works_in(CONTENT / "home") or latest[:12]
     intro = '<p class="about">%s</p>' % escape(settings["intro"]) if settings["intro"] else ""
     home_sizes = read_sizes(CONTENT / "home")
+    home_links = read_links(CONTENT / "home")
+    home_tiles = []
+    for w in featured:
+        where = home_links.get(w["title"].lower())
+        target = destination(where) if where else None
+        scale = home_sizes.get(w["title"].lower())
+        if target:
+            card = tile(w, link=target, label="", captions=False, scale=scale)
+            if target.startswith("http"):
+                card = card.replace("<a ", '<a target="_blank" rel="noopener" ', 1)
+        else:
+            card = tile(w, captions=False, scale=scale)
+        home_tiles.append(card)
     page(settings, "index.html", "home", intro + gallery(
+        home_tiles, read_options(CONTENT / "home").get("size")))
         [tile(w, scale=home_sizes.get(w["title"].lower())) for w in featured],
         read_options(CONTENT / "home").get("size")))
     if contact_tab:
