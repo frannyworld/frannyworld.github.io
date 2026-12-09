@@ -136,17 +136,32 @@ def caption(work):
     return ", ".join(part for part in (work["title"], work["year"]) if part)
 
 
-def tile(work, up="", link=None, label=None):
+def read_options(folder):
+    """options.txt lines look like 'heading: off' or 'captions: off'."""
+    options = {}
+    for line in read_text(folder / "options.txt").splitlines():
+        key, found, value = line.partition(":")
+        if found and not key.strip().startswith("#"):
+            options[key.strip().lower()] = value.strip().lower()
+    return options
+
+
+def is_off(options, key):
+    return options.get(key) in ("off", "no", "hide", "false")
+    
+   def tile(work, up="", link=None, label=None, captions=True):
     text = label if label is not None else caption(work)
+    if not captions:
+        text = ""
     if link:
         attributes = 'href="%s"' % escape(link)
     else:
         attributes = 'href="%s" data-view data-caption="%s" data-note="%s"' % (
-            up + work["full"], escape(caption(work)), escape(work["note"]))
-    return ('<figure style="--r:%.4f"><a %s><img src="%s" alt="%s" loading="lazy"></a>'
-            '<figcaption>%s</figcaption></figure>') % (
+            up + work["full"], escape(text), escape(work["note"]))
+    figcaption = "<figcaption>%s</figcaption>" % escape(text) if text else ""
+    return ('<figure style="--r:%.4f"><a %s><img src="%s" alt="%s" loading="lazy"></a>%s</figure>') % (
         work["ratio"], attributes, up + work["thumb"],
-        escape(text or "artwork"), escape(text))
+        escape(text or work["title"] or "artwork"), figcaption)
 
 
 def gallery(tiles):
@@ -189,6 +204,7 @@ def section(settings, tab):
     name = tab["key"]
     folder = find_folder(tab["folder"])
     tiles = []
+        show = not is_off(read_options(folder), "captions") if folder else True
     projects = ordered(p for p in folder.iterdir() if p.is_dir()) if folder else []
     for project in projects:
         works = works_in(project)
@@ -198,20 +214,23 @@ def section(settings, tab):
         label = ", ".join(part for part in (title, year) if part)
         filename = "projects/%s-%s.html" % (name, slug(project.name))
         cover = next((w for w in works if w["title"].lower() == "cover"), works[0])
-        tiles.append(tile(cover, link=filename, label=label + " →"))
+                tiles.append(tile(cover, link=filename, label=label + " →", captions=show))
         about = read_text(project / "about.txt")
         if cover["title"].lower() == "cover":
             cover["title"] = ""  # "cover" is an instruction, not a caption
+        options = read_options(project)
         embed_html, used = embeds(project, works)
-        rest = [tile(w, up="../") for w in works if w["thumb"] not in used]
-        body = '<h1>%s</h1>%s%s%s' % (
-            escape(label),
+        rest = [tile(w, up="../", captions=not is_off(options, "captions"))
+                for w in works if w["thumb"] not in used]
+        heading = "" if is_off(options, "heading") else "<h1>%s</h1>" % escape(label)
+        body = '%s%s%s%s' % (
+            heading,
             '<p class="about">%s</p>' % escape(about) if about else "",
             embed_html,
             gallery(rest) if rest else "")
         page(settings, filename, name, body)
     works = works_in(folder) if folder else []
-    tiles += [tile(w) for w in works]
+        tiles += [tile(w, captions=show) for w in works]
     page(settings, name + ".html", name, gallery(tiles))
     return works
 
@@ -247,7 +266,7 @@ def embeds(folder, works):
             problems.append("%s/embed.txt: no image named '%s'" % (folder.name, cover_name))
         if cover:
             used.add(cover["thumb"])
-            card = tile(cover, up="../", link=link, label=(title or "visit") + " ↗")
+            card = tile(cover, up="../", link=link, label=(title + " ↗") if title else "")
             cards.append(card.replace("<a ", '<a target="_blank" rel="noopener" ', 1))
             continue
         source = video_embed(link) or link
