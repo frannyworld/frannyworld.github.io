@@ -28,7 +28,7 @@ h1 { font-size: 28px; margin: 0 0 12px; text-align: center; }
 .gallery { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
 .gallery::after { content: ""; flex-grow: 1000000; }
 figure { margin: 0; }
-.gallery figure { flex: var(--r) 1 calc(var(--r) * 300px); max-width: calc(var(--r) * 480px); min-width: 0; }
+.gallery figure { flex: calc(var(--r) * var(--k, 1)) 1 calc(var(--r) * 300px * var(--s, 1) * var(--k, 1)); max-width: calc(var(--r) * 480px * var(--s, 1) * var(--k, 1)); min-width: 0; }
 .gallery img { display: block; width: 100%; height: auto; aspect-ratio: var(--r); transition: opacity 0.2s; }
 .gallery a:hover img { opacity: 0.85; }
 figcaption { font-size: 13px; color: #555; padding-top: 6px; min-height: 8px; }
