@@ -386,8 +386,8 @@ def main():
     settings["tabs"] = read_tabs()
 
     for tab in settings["tabs"]:
-    destinations[tab["label"].lower()] = tab["key"] + ".html"
-    destinations[tab["folder"].lower()] = tab["key"] + ".html"
+        destinations[tab["label"].lower()] = tab["key"] + ".html"
+        destinations[tab["folder"].lower()] = tab["key"] + ".html"
     latest = []
     contact_tab = None
     for tab in settings["tabs"]:
