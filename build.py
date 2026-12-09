@@ -149,7 +149,31 @@ def read_options(folder):
 def is_off(options, key):
     return options.get(key) in ("off", "no", "hide", "false")
     
-def tile(work, up="", link=None, label=None, captions=True):
+def to_scale(value):
+    """Turns '1.5' into 1.5. Returns None if it isn't a sensible number."""
+    try:
+        number = float(str(value).strip())
+    except ValueError:
+        return None
+    return number if 0.1 <= number <= 5 else None
+
+
+def read_sizes(folder):
+    """sizes.txt lines look like 'image name | 1.5'. Bigger number = bigger image."""
+    sizes = {}
+    for line in read_text(folder / "sizes.txt").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        name, _, value = line.rpartition("|")
+        number = to_scale(value)
+        if name.strip() and number:
+            sizes[name.strip().lower()] = number
+        else:
+            problems.append("%s/sizes.txt: use 'image name | number' (0.1 to 5): %s" % (folder.name, line))
+    return sizes
+    
+    def tile(work, up="", link=None, label=None, captions=True):
     text = label if label is not None else caption(work)
     if not captions:
         text = ""
