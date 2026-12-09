@@ -230,7 +230,7 @@ def section(settings, tab):
             gallery(rest) if rest else "")
         page(settings, filename, name, body)
     works = works_in(folder) if folder else []
-        tiles += [tile(w, captions=show) for w in works]
+    tiles += [tile(w, captions=show) for w in works]
     page(settings, name + ".html", name, gallery(tiles))
     return works
 
