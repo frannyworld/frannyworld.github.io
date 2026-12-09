@@ -173,8 +173,8 @@ def read_sizes(folder):
             problems.append("%s/sizes.txt: use 'image name | number' (0.1 to 5): %s" % (folder.name, line))
     return sizes
     
-    def tile(work, up="", link=None, label=None, captions=True):
-        text = label if label is not None else caption(work)
+def tile(work, up="", link=None, label=None, captions=True, scale=None):
+    text = label if label is not None else caption(work)
     if not captions:
         text = ""
     if link:
@@ -183,10 +183,12 @@ def read_sizes(folder):
         attributes = 'href="%s" data-view data-caption="%s" data-note="%s"' % (
             up + work["full"], escape(text), escape(work["note"]))
     figcaption = "<figcaption>%s</figcaption>" % escape(text) if text else ""
-    return ('<figure style="--r:%.4f"><a %s><img src="%s" alt="%s" loading="lazy"></a>%s</figure>') % (
-        work["ratio"], attributes, up + work["thumb"],
+    style = "--r:%.4f" % work["ratio"]
+    if scale:
+        style += ";--k:%s" % scale
+    return ('<figure style="%s"><a %s><img src="%s" alt="%s" loading="lazy"></a>%s</figure>') % (
+        style, attributes, up + work["thumb"],
         escape(text or work["title"] or "artwork"), figcaption)
-
 
 def gallery(tiles):
     if not tiles:
