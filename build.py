@@ -247,8 +247,8 @@ def embeds(folder):
     return "".join(blocks)
     
     def videos(settings, tab):
-    blocks = []
-    for line in read_text(CONTENT / "videos.txt").splitlines():
+        blocks = []
+        for line in read_text(CONTENT / "videos.txt").splitlines():
         line = line.strip()
         if not line or line.startswith("#"):
             continue
