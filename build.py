@@ -216,12 +216,13 @@ def section(settings, tab):
         cover = next((w for w in works if w["title"].lower() == "cover"), works[0])
         tiles.append(tile(cover, link=filename, label=label + " →", captions=show))
         about = read_text(project / "about.txt")
-        if cover["title"].lower() == "cover":
+        hide_cover = cover["title"].lower() == "cover"
+        if hide_cover:
             cover["title"] = ""  # "cover" is an instruction, not a caption
         options = read_options(project)
         embed_html, used = embeds(project, works)
         rest = [tile(w, up="../", captions=not is_off(options, "captions"))
-                for w in works if w["thumb"] not in used]
+                for w in works if w["thumb"] not in used and not (hide_cover and w is cover)]
         heading = "" if is_off(options, "heading") else "<h1>%s</h1>" % escape(label)
         body = '%s%s%s%s' % (
             heading,
