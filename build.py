@@ -214,7 +214,7 @@ def section(settings, tab):
         label = ", ".join(part for part in (title, year) if part)
         filename = "projects/%s-%s.html" % (name, slug(project.name))
         cover = next((w for w in works if w["title"].lower() == "cover"), works[0])
-                tiles.append(tile(cover, link=filename, label=label + " →", captions=show))
+        tiles.append(tile(cover, link=filename, label=label + " →", captions=show))
         about = read_text(project / "about.txt")
         if cover["title"].lower() == "cover":
             cover["title"] = ""  # "cover" is an instruction, not a caption
