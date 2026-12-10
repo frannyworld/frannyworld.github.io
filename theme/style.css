@@ -53,3 +53,17 @@ dialog button { position: fixed; border: 0; background: rgba(255, 255, 255, 0.8)
   flex: 0 1 min(100%, calc(var(--r) * 80vh * var(--s, 1) * var(--k, 1)));
   max-width: 100%;
 }
+/* scattered home page: random sizes and offsets */
+.gallery.scatter { gap: 36px 28px; justify-content: center; align-items: flex-start; padding: 24px 0 60px; }
+.gallery.scatter::after { display: none; }
+.gallery.scatter figure {
+  flex: 0 0 auto;
+  width: min(88vw, calc(var(--r) * 260px * var(--k, 1) * var(--s, 1)));
+  max-width: 88vw;
+  transform: translate(calc(var(--dx, 0) * 1px), calc(var(--dy, 0) * 1px));
+  transition: transform 0.25s;
+}
+.gallery.scatter figure:hover { transform: translate(calc(var(--dx, 0) * 1px), calc(var(--dy, 0) * 1px)) scale(1.04); z-index: 2; position: relative; }
+@media (max-width: 600px) {
+  .gallery.scatter figure { width: min(70vw, calc(var(--r) * 200px * var(--k, 1) * var(--s, 1))); transform: translate(calc(var(--dx, 0) * 0.3px), calc(var(--dy, 0) * 0.3px)); }
+}
