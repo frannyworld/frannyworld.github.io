@@ -1,10 +1,10 @@
-women who sang to me 1 | 1.8
-BPeachCrown | 1.5
+women who sang to me 1 | 2
+BPeachCrown | 2
 SuperCrownPosterize | 0.5
-wildcardthreshold | 1.3
-M2026 women who sang to me 2 | 1.5
+wildcardthreshold | 1.8
+M2026 women who sang to me 2 | 1.3
 Ewildcard | 1.6
-Cotto dix | 1.2
+Cotto dix | 0.8
 A_white | 0.5
 C_white copy | 0.3
 N_white copy | 1.3
