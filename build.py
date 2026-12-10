@@ -197,6 +197,14 @@ def destination(where):
         problems.append("home/links.txt: no page named '%s'" % where)
     return found
 
+def scatter_look(key):
+    """A repeatable 'random' size and offset for one image."""
+    h = hashlib.sha1(key.encode()).digest()
+    size = 0.55 + h[0] / 255 * 1.0          # 0.55x to 1.55x
+    across = (h[1] / 255 - 0.5) * 80        # sideways nudge in pixels
+    down = h[2] / 255 * 120 - 20            # vertical nudge in pixels
+    return size, across, down
+
 def tile(work, up="", link=None, label=None, captions=True, scale=None):
     text = label if label is not None else caption(work)
     if not captions:
@@ -214,12 +222,12 @@ def tile(work, up="", link=None, label=None, captions=True, scale=None):
         style, attributes, up + work["thumb"],
         escape(text or work["title"] or "artwork"), figcaption)
 
-def gallery(tiles, size=None):
+def gallery(tiles, size=None, extra=""):
     if not tiles:
         return '<p class="empty">new work coming soon.</p>'
     scale = to_scale(size) if size else None
     style = ' style="--s:%s"' % scale if scale else ""
-    return '<div class="gallery"%s>%s</div>' % (style, "".join(tiles))
+    return '<div class="gallery%s"%s>%s</div>' % (extra, style, "".join(tiles))
 
 def page(settings, filename, current, body):
     up = "../" * filename.count("/")
@@ -401,22 +409,35 @@ def main():
 
     featured = works_in(CONTENT / "home") or latest[:12]
     intro = '<p class="about">%s</p>' % escape(settings["intro"]) if settings["intro"] else ""
+    home_options = read_options(CONTENT / "home")
     home_sizes = read_sizes(CONTENT / "home")
     home_links = read_links(CONTENT / "home")
+    names = {w["title"].lower() for w in featured}
+    for name in home_links:
+        if name not in names:
+            problems.append("home/links.txt: no home image named '%s'" % name)
+    scatter = home_options.get("layout") == "scatter"
+    seed = home_options.get("seed", "")
     home_tiles = []
     for w in featured:
-        where = home_links.get(w["title"].lower())
+        key = w["title"].lower()
+        where = home_links.get(key)
         target = destination(where) if where else None
-        scale = home_sizes.get(w["title"].lower())
+        scale = home_sizes.get(key)
+        look = ""
+        if scatter:
+            random_scale, across, down = scatter_look(key + seed)
+            scale = scale or random_scale
+            look = "--dx:%.0f;--dy:%.0f;" % (across, down)
         if target:
             card = tile(w, link=target, label="", captions=False, scale=scale)
             if target.startswith("http"):
                 card = card.replace("<a ", '<a target="_blank" rel="noopener" ', 1)
         else:
             card = tile(w, captions=False, scale=scale)
-        home_tiles.append(card)
-    home_size = read_options(CONTENT / "home").get("size")
-    page(settings, "index.html", "home", intro + gallery(home_tiles, home_size))
+        home_tiles.append(card.replace('<figure style="', '<figure style="' + look, 1))
+    page(settings, "index.html", "home", intro + gallery(
+        home_tiles, home_options.get("size"), " scatter" if scatter else ""))
     if contact_tab:
         contact_page(settings, contact_tab)
 
