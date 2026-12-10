@@ -415,10 +415,8 @@ def main():
         else:
             card = tile(w, captions=False, scale=scale)
         home_tiles.append(card)
-    page(settings, "index.html", "home", intro + gallery(
-        home_tiles, read_options(CONTENT / "home").get("size")))
-    [tile(w, scale=home_sizes.get(w["title"].lower())) for w in featured],
-    read_options(CONTENT / "home").get("size")))
+    home_size = read_options(CONTENT / "home").get("size")
+    page(settings, "index.html", "home", intro + gallery(home_tiles, home_size))
     if contact_tab:
         contact_page(settings, contact_tab)
 
